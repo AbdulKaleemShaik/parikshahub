@@ -1,0 +1,15 @@
+# Just the data stores, for running services from the host during development.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: ph, POSTGRES_PASSWORD: ph, POSTGRES_DB: parikshahub }
+    ports: ["5432:5432"]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["6379:6379"]
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=512", "-volume.max=0"]
+    volumes: ["./deploy/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro"]
+    ports: ["8333:8333"]
