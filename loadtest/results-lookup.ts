@@ -53,7 +53,9 @@ async function main() {
 
   let i = 0;
   const result = await autocannon({
-    url: PH_URL,
+    // LOADTEST_TARGET: hit the read replicas directly instead of the gateway
+    // (the gateway rate-limits result lookups per IP; see docs/operations.md).
+    url: process.env.LOADTEST_TARGET ?? PH_URL,
     connections,
     duration: seconds,
     requests: [
@@ -70,7 +72,7 @@ async function main() {
 
   const summary = {
     at: new Date().toISOString(),
-    target: PH_URL,
+    target: process.env.LOADTEST_TARGET ?? PH_URL,
     connections,
     seconds,
     candidates: pairs.length,

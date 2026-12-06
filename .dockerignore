@@ -2,5 +2,7 @@ node_modules
 web/node_modules
 web/dist
 .git
+.run
 *.log
 coverage
+loadtest/results

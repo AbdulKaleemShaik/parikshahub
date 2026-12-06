@@ -13,6 +13,7 @@ import {
   publishKey,
   recordAttendance,
   releaseCards,
+  resetAll,
   runAllocation,
   seedApplicants,
   seedCentres,
@@ -25,9 +26,10 @@ import {
 
 // Demo data for the live site: a whole exam cycle, through the public APIs,
 // ending with results published a few minutes after the seed finishes.
-// Idempotent: does nothing if there are already applicants.
+// Idempotent: does nothing if there are already applicants. --fresh wipes
+// everything first (needs ALLOW_TEST_ENDPOINTS), e.g. after a scenario run.
 //
-//   DEMO_APPLICANTS=3000 npm run seed:demo
+//   DEMO_APPLICANTS=3000 npm run seed:demo [-- --fresh]
 //
 // Demo candidates (fictional): SSRB260000001 / candidate@123, born 1999-08-15
 //                              SSRB260000002 / candidate@123, born 2000-01-26 (ground floor)
@@ -37,6 +39,7 @@ const APPLICANTS = Number(process.env.DEMO_APPLICANTS ?? 3000);
 async function main() {
   await waitFor('platform', async () => (await api.get('/api/query/clock')).now, 300_000, 2000);
   await waitFor('demo users', () => as('admin'), 120_000, 2000);
+  if (process.argv.includes('--fresh')) await resetAll();
   const stats = await api.get('/api/applicant/admin/stats', await as('admin'));
   if (Object.values(stats as Record<string, number>).some((n) => n > 0)) {
     console.log('Demo data already present; nothing to do.');

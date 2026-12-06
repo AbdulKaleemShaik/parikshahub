@@ -1,0 +1,125 @@
+# docker compose up --build    -> everything, with demo data, on http://localhost:8080
+#
+# Every backend container runs the same image with a different SERVICE/ROLE.
+# Scale a worker:     docker compose up -d --scale eval-scoring=4
+# Kill a component:   docker compose kill exam-cards   (it restarts; jobs resume)
+# Tools (profile):    docker compose run --rm scenario | tests | loadtest
+
+x-app: &app
+  build: { context: ., target: app }
+  image: parikshahub-app
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    s3: { condition: service_started }
+  environment: &env
+    DATABASE_URL: postgres://ph:ph@postgres:5432/parikshahub
+    REDIS_URL: redis://redis:6379
+    S3_ENDPOINT: http://s3:8333
+    PUBLIC_URL: http://localhost:8080
+    PLATFORM_URL: http://gateway
+    SIMULATOR_URL: http://simulators:4000
+    TOTAL_POSTS: ${TOTAL_POSTS:-400}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+
+x-api-health: &api-health
+  test: ["CMD", "wget", "-qO-", "http://localhost:3000/healthz"]
+  interval: 5s
+  timeout: 3s
+  retries: 30
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: ph, POSTGRES_PASSWORD: ph, POSTGRES_DB: parikshahub }
+    command: ["postgres", "-c", "max_connections=500", "-c", "shared_buffers=256MB"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "ph"], interval: 2s, timeout: 3s, retries: 30 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, timeout: 3s, retries: 30 }
+
+  s3:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=512", "-volume.max=0"]
+    volumes: [s3data:/data, ./deploy/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro]
+
+  # ---- services (HTTP API + event consumers + outbox relay) ----
+  applicant-api:    { <<: *app, environment: { <<: *env, SERVICE: applicant, ROLE: api }, healthcheck: *api-health }
+  payment-api:      { <<: *app, environment: { <<: *env, SERVICE: payment, ROLE: api }, healthcheck: *api-health }
+  exam-api:         { <<: *app, environment: { <<: *env, SERVICE: exam, ROLE: api }, healthcheck: *api-health }
+  evaluation-api:   { <<: *app, environment: { <<: *env, SERVICE: evaluation, ROLE: api }, healthcheck: *api-health }
+  notification-api: { <<: *app, environment: { <<: *env, SERVICE: notification, ROLE: api }, healthcheck: *api-health }
+  # query-api applies events to the read models; query-read replicas serve them.
+  query-api:        { <<: *app, environment: { <<: *env, SERVICE: query, ROLE: api }, healthcheck: *api-health }
+  query-read:
+    <<: *app
+    environment: { <<: *env, SERVICE: query, ROLE: api, API_ONLY: "1" }
+    healthcheck: *api-health
+    deploy: { replicas: 2 }
+
+  # ---- workers (scale any of these) ----
+  payment-worker:  { <<: *app, environment: { <<: *env, SERVICE: payment, ROLE: "worker:refunds,reconciler" } }
+  exam-allocation: { <<: *app, environment: { <<: *env, SERVICE: exam, ROLE: "worker:allocation" } }
+  exam-cards:      { <<: *app, environment: { <<: *env, SERVICE: exam, ROLE: "worker:admit-cards" }, deploy: { replicas: 2 } }
+  eval-omr:        { <<: *app, environment: { <<: *env, SERVICE: evaluation, ROLE: "worker:omr" }, deploy: { replicas: 2 } }
+  eval-scoring:    { <<: *app, environment: { <<: *env, SERVICE: evaluation, ROLE: "worker:scoring" }, deploy: { replicas: 2 } }
+  eval-results:    { <<: *app, environment: { <<: *env, SERVICE: evaluation, ROLE: "worker:results" } }
+  notify-sms:      { <<: *app, environment: { <<: *env, SERVICE: notification, ROLE: "worker:sms" } }
+  notify-whatsapp: { <<: *app, environment: { <<: *env, SERVICE: notification, ROLE: "worker:whatsapp" } }
+
+  # ---- the outside world, simulated ----
+  simulators:
+    <<: *app
+    depends_on: []
+    environment: { <<: *env, SERVICE: simulators, PORT: "4000" }
+
+  gateway:
+    build: { context: ., target: gateway }
+    image: parikshahub-gateway
+    restart: unless-stopped
+    ports: ["${PORT:-8080}:80"]
+    depends_on: [applicant-api, payment-api, exam-api, evaluation-api, query-api, query-read, notification-api, simulators]
+
+  # Demo data: one run, does nothing if data already exists.
+  seed:
+    <<: *app
+    restart: "no"
+    depends_on: { gateway: { condition: service_started } }
+    environment: { <<: *env, PH_URL: http://gateway, SIM_URL: http://simulators:4000, DEMO_APPLICANTS: "${DEMO_APPLICANTS:-3000}" }
+    command: ["node", "--import", "tsx", "scripts/seed-demo.ts"]
+
+  # ---- tools: docker compose run --rm <name> ----
+  scenario:
+    <<: *app
+    restart: "no"
+    profiles: [tools]
+    depends_on: { gateway: { condition: service_started } }
+    environment: { <<: *env, PH_URL: http://gateway, SIM_URL: http://simulators:4000 }
+    command: ["node", "--import", "tsx", "scenarios/cli.ts", "--seed", "42", "--scale", "small"]
+  tests:
+    <<: *app
+    restart: "no"
+    profiles: [tools]
+    depends_on: { gateway: { condition: service_started } }
+    environment: { <<: *env, PH_URL: http://gateway, SIM_URL: http://simulators:4000 }
+    command: ["npx", "vitest", "run"]
+  loadtest:
+    <<: *app
+    restart: "no"
+    profiles: [tools]
+    depends_on: { gateway: { condition: service_started } }
+    environment: { <<: *env, PH_URL: http://gateway, SIM_URL: http://simulators:4000, LOADTEST_TARGET: http://query-read:3000 }
+    command: ["node", "--import", "tsx", "loadtest/results-lookup.ts", "--setup", "--scale", "small"]
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:
