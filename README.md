@@ -8,6 +8,95 @@ It is built so that last year's failures cannot happen again.
 - **No public deployment.** Algohire's update said none is needed: everything, demo data included, runs locally
   with one command (below).
 
+## Architecture
+
+Six services each own their data (one Postgres schema each) and talk only through **events** on a broker. Bulk and slow
+work runs in **workers** fed by queues. The outside world (payment gateway, SMS and WhatsApp vendors, scanning hubs,
+recruiting departments) is played by **simulators** with switches to inject failures.
+
+```mermaid
+flowchart LR
+  U["Browser: candidates, staff, hubs, departments"] --> G["nginx gateway<br/>React app + /api routing<br/>rate limit on result lookups"]
+
+  G --> A["applicant"]
+  G --> P["payment"]
+  G --> E["exam"]
+  G --> V["evaluation"]
+  G --> N["notification"]
+  G --> QR["query-read x2<br/>(read only)"]
+
+  subgraph B["BullMQ on Redis"]
+    EV[["event queues<br/>one per consuming service"]]
+    WQ[["work queues<br/>each with a dead-letter queue"]]
+  end
+
+  A & P & E & V & N -->|outbox relay| EV
+  EV --> P & E & V & N & Q["query-api<br/>builds read models"]
+  P & E & V & N -.->|jobs| WQ
+  WQ --> W["workers<br/>allocation, admit cards, OMR, scoring,<br/>results, refunds, reconciler, SMS, WhatsApp"]
+
+  A & P & E & V & N & Q & QR --- PG[("Postgres<br/>one schema per service")]
+  A & E & V & Q --- S3[("S3 store<br/>photos, sheets, admit cards, snapshots")]
+
+  P <--> GW["gateway simulator"]
+  N --> SIM["SMS, WhatsApp and<br/>department simulators"]
+  H["hub simulator"] --> G
+```
+
+### Services
+
+| Service | Owns | Why it is separate |
+|---|---|---|
+| **applicant** | applications, logins, photos | Holds most of the personal data, so it is kept small |
+| **payment** | exam fees, objection fees, refunds, gateway reconciliation | Money has its own rules and audit trail; gateway failures stay here |
+| **exam** | centres, seats, allocation runs, admit cards, attendance | A card must always match a seat, so they change together |
+| **evaluation** | sheet images, answer keys (versioned), scores, normalisation, result revisions, objections | Marks and the versions that produced them change together |
+| **query** | read models: result lookups, admit card status, QR checks | Takes result-day traffic and stays up when evaluation is down; rebuildable from its event log |
+| **notification** | SMS, WhatsApp, department webhooks | Vendor limits, receipts and retries never touch marks |
+
+### Workers (each kind scales on its own)
+
+| Worker | Service | Job |
+|---|---|---|
+| `allocation` | exam | Seat allocation run: deterministic, same input gives the same result |
+| `admit-cards` | exam | Admit card PDFs in chunks of 200; a reissue (new photo, moved seat) jumps ahead of the bulk run |
+| `omr` | evaluation | Reads one uploaded sheet image; unreadable ones go to people, corrupt ones raise an alert |
+| `scoring` | evaluation | Scores 1,000 sheets per job against one key version |
+| `results` | evaluation | Builds the merit list and result snapshot for a revision |
+| `refunds`, `reconciler` | payment | Refunds once; asks the gateway about open orders every 15 s |
+| `sms`, `whatsapp` | notification | Sends messages, paced to the SMS vendor's 100/s, with fallback to the other channel |
+
+### How a change travels (why nothing is lost or done twice)
+
+1. A request changes a service's data **and** writes the event to that service's `outbox` table, in one database
+   transaction. A crash can never leave one without the other.
+2. An outbox relay publishes the event to BullMQ, one queue per service that subscribes to it.
+3. The consumer applies it and records the event id in its `inbox` table, in the same transaction. A delivered-twice
+   event is skipped. Late or out-of-order events are handled with version numbers.
+4. A failing message is retried with backoff, then moved to a dead-letter queue and raised as an alert.
+5. If a worker is killed mid-job, the job's lock expires and another worker picks it up. Database keys (for example
+   one score per sheet per key version) make the redo harmless.
+
+Every request, event and job carries one `traceId`, so `docker compose logs | grep <traceId>` follows an action
+across services. Time comes from one injectable clock, so the publication minute can be tested without waiting.
+
+### One candidate, end to end
+
+| Step | What happens | Event or queue |
+|---|---|---|
+| Applies | applicant stores the application | `applicant.registered` → payment, exam, evaluation, query, notification |
+| Pays ₹500 | payment talks to the gateway; a timeout or duplicate callback still charges once | `payment.fee_paid` → applicant, exam |
+| Gets a seat | exam allocation worker places everyone | `exam-allocation` queue → `exam.allocation_published` |
+| Gets an admit card | card workers render PDFs with a QR code | `exam-admit-cards` queue → `exam.admit_cards_issued` → query |
+| Sits the exam | centre uploads attendance; hub uploads the sheet | `exam.attendance_recorded`; `eval-omr` queue |
+| Is scored | scoring workers score against the provisional, then the final key | `eval-scoring` queue |
+| Objects to a question | pays ₹100, refunded once if upheld | `evaluation.objection_created` → `payment.objection_fee_paid` → `evaluation.objection_decided` → refund |
+| Gets the result | results worker stages a numbered revision; it goes live at the announced minute | `evaluation.result_revision_scheduled` → query, notification |
+| Is told | SMS or WhatsApp, never twice on one channel; departments get a signed webhook | `notify-sms`, `notify-whatsapp` queues |
+
+Full details: [docs/solution.md](docs/solution.md) (decisions and reasons) and [docs/events.md](docs/events.md) (every
+event and queue).
+
 ## Run it
 
 You need Docker (with Compose v2). Nothing else.
