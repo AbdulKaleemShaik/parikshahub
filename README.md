@@ -165,7 +165,8 @@ NO_CHAOS=1 npm run scenario -- --scale tiny      # in one process, a "killed wor
 
 ```sh
 docker compose up -d --scale eval-scoring=4 --scale exam-cards=4   # more copies of any worker
-docker compose kill exam-cards                                     # kill a component; it restarts, jobs resume
+docker compose kill exam-cards                                     # kill a component: it stays down, the rest keeps working
+docker compose start exam-cards                                    # bring it back: its unfinished jobs are picked up
 scripts/chaos.sh stop-scoring                                      # results stay up with evaluation down
 scripts/chaos.sh kill-mid-job exam-admit-cards                     # next card worker dies mid-job
 scripts/chaos.sh department-down D03                               # department endpoint returns 503

@@ -2,7 +2,8 @@
 #
 # Every backend container runs the same image with a different SERVICE/ROLE.
 # Scale a worker:     docker compose up -d --scale eval-scoring=4
-# Kill a component:   docker compose kill exam-cards   (it restarts; jobs resume)
+# Kill a component:   docker compose kill exam-cards   (stays down until: docker compose start exam-cards;
+#                     its unfinished jobs are then picked up. A worker that crashes by itself is restarted.)
 # Tools (profile):    docker compose run --rm scenario | tests | loadtest
 
 x-app: &app

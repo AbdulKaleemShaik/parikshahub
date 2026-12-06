@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 # Break parts of the running docker compose stack on purpose and watch the rest cope.
 #
-#   scripts/chaos.sh kill <service>        SIGKILL one container (restarts by itself)
+#   scripts/chaos.sh kill <service>        SIGKILL one container; it stays down until "start"
+#   scripts/chaos.sh start <service>       start it again; its unfinished jobs are picked up
 #   scripts/chaos.sh stop-scoring          stop every evaluation process (scenario 12: lookups keep working)
 #   scripts/chaos.sh start-scoring         bring them back
 #   scripts/chaos.sh kill-mid-job <queue>  the next worker to take a job on <queue> dies halfway through it
@@ -28,7 +29,9 @@ cmd=${1:-help}
 case "$cmd" in
   kill)
     docker compose kill -s SIGKILL "$2"
-    echo "killed $2; restart policy brings it back" ;;
+    echo "killed $2; it stays down (a manual kill is not restarted). Bring it back: scripts/chaos.sh start $2" ;;
+  start)
+    docker compose start "$2" ;;
   stop-scoring)
     docker compose stop evaluation-api eval-omr eval-scoring eval-results ;;
   start-scoring)
@@ -49,5 +52,5 @@ case "$cmd" in
       printf '%-13s ' "$s"; curl -sS "$PH_URL/api/$s/ops/invariants"; echo
     done ;;
   *)
-    sed -n '2,15p' "$0" ;;
+    sed -n '2,16p' "$0" ;;
 esac
