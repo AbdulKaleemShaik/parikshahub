@@ -193,12 +193,13 @@ export function explainKeyChange(answers: (string | null)[], oldKey: KeyItem[], 
     const answer = answers[item.q - 1] ?? null;
     const before = outcomeFor(answer, prev);
     const after = outcomeFor(answer, item);
-    if (before === after) continue;
+    const deltaMarks = (QUARTERS[after] - QUARTERS[before]) / 4;
+    if (deltaMarks === 0) continue;
     let note: string;
-    if (item.dropped && !prev.dropped) note = 'Question dropped: every candidate gets +1';
+    if (item.dropped && !prev.dropped) note = 'Question dropped: full marks to every candidate';
     else if (!item.dropped && prev.dropped) note = 'Question reinstated';
     else note = `Answer key changed from ${prev.correct.join('/')} to ${item.correct.join('/')}`;
-    changes.push({ q: item.q, yourAnswer: answer, before, after, deltaMarks: (QUARTERS[after] - QUARTERS[before]) / 4, note });
+    changes.push({ q: item.q, yourAnswer: answer, before, after, deltaMarks, note });
   }
   return changes;
 }
