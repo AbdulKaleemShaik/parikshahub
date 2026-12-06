@@ -4,6 +4,7 @@ import { logger } from './logger';
 import { withTrace } from './trace';
 import { PermanentError } from './errors';
 import { raiseAlert } from './alerts';
+import { maybeCrash } from './chaos';
 
 // BullMQ on Redis is the broker for both events (one queue per subscribing
 // service) and work queues. Why BullMQ: docs/solution.md, ADR-002.
@@ -60,6 +61,7 @@ export function startWorker<T>(
     name,
     async (job) =>
       withTrace(job.data?.traceId, async () => {
+        await maybeCrash(name);
         try {
           return await handler(job.data.input, job);
         } catch (err) {
@@ -71,7 +73,10 @@ export function startWorker<T>(
       connection,
       concurrency: opts.concurrency ?? 4,
       limiter: opts.limiter,
-      lockDuration: opts.lockDurationMs ?? 60_000,
+      // Locks are renewed while a job runs; a short lock means a killed
+      // worker's job is picked up again quickly.
+      lockDuration: opts.lockDurationMs ?? 30_000,
+      stalledInterval: 10_000,
       // A worker that dies mid-job loses its lock; the job is picked up again
       // after the lock expires. Allow a few of those before giving up.
       maxStalledCount: 3,

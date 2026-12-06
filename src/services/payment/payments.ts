@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../common/db';
 import { logger } from '../../common/logger';
 import type { Outbox } from '../../common/outbox';
@@ -56,9 +56,20 @@ export async function applyGatewayStatus(
   status: 'created' | 'captured' | 'failed',
   txnId: string | null,
   source: 'callback' | 'status_query',
+  merchantRef?: string,
 ): Promise<string> {
   return db.transaction(async (tx) => {
-    const [found] = await tx.select().from(payments).where(eq(payments.gatewayOrderId, gatewayOrderId));
+    let [found] = await tx.select().from(payments).where(eq(payments.gatewayOrderId, gatewayOrderId));
+    if (!found && merchantRef) {
+      // Our create-order call timed out, so we never learned the gateway's
+      // order id. merchantRef is our payment id: adopt the order now.
+      const [byRef] = await tx
+        .update(payments)
+        .set({ gatewayOrderId, updatedAt: new Date() })
+        .where(and(eq(payments.id, merchantRef), isNull(payments.gatewayOrderId)))
+        .returning();
+      found = byRef;
+    }
     if (!found) return 'unknown_order';
     const siblings = await lockSiblings(tx, found);
     const p = siblings.find((s) => s.id === found.id)!;
@@ -141,10 +152,3 @@ export async function ordersToReconcile(db: Db, olderThanSec: number, limit = 20
     .limit(limit);
 }
 
-export async function otherLivePayment(tx: Tx, applicantId: string, purpose: string, refId: string | null, excludeId: string) {
-  const where =
-    purpose === 'exam_fee'
-      ? and(eq(payments.applicantId, applicantId), eq(payments.purpose, 'exam_fee'), ne(payments.id, excludeId))
-      : and(eq(payments.refId, refId!), eq(payments.purpose, 'objection'), ne(payments.id, excludeId));
-  return tx.select().from(payments).where(where);
-}

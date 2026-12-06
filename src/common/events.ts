@@ -293,7 +293,6 @@ export const subscriptions: Record<ServiceName, EventType[]> = {
   query: [
     'applicant.registered',
     'applicant.registered_batch',
-    'payment.fee_paid',
     'exam.allocation_published',
     'exam.seat_reallocated',
     'exam.admit_card_run_started',
@@ -354,9 +353,9 @@ function convert(type: EventType, data: unknown, from: number, to: number): unkn
 
 // Build the payload for a new event, adding the previous version in `compat`
 // while consumers may still be on it.
-export function buildEventData(type: EventType, latestShapeData: unknown) {
+export function buildEventData(type: EventType, latestShapeData: unknown, forceVersion?: number) {
   const def = catalog[type] as EventDef;
-  const target = producedVersion(type);
+  const target = forceVersion ?? producedVersion(type);
   const data = convert(type, latestShapeData, def.latest, target);
   def.versions[target].parse(data);
   const compat: Record<string, unknown> = {};

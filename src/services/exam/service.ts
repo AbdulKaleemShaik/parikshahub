@@ -295,7 +295,7 @@ async function generateCards(cardIds: string[]) {
       join exam.candidates c on c.applicant_id = k.applicant_id
       join exam.allocations a on a.applicant_id = k.applicant_id
       join exam.centres ce on ce.id = a.centre_id
-      where k.id = any(${cardIds}::uuid[]) and k.status = 'queued'
+      where k.id = any(${sql.param(cardIds)}::uuid[]) and k.status = 'queued'
       order by k.id`)
   ).rows;
 
@@ -588,9 +588,9 @@ const definition: ServiceDefinition = {
   },
 
   workers: {
-    allocation: () => startWorker<{ runId: string }>(ALLOCATION_QUEUE, ({ runId }) => runAllocation(runId), { concurrency: 1, lockDurationMs: 300_000 }),
+    allocation: () => startWorker<{ runId: string }>(ALLOCATION_QUEUE, ({ runId }) => runAllocation(runId), { concurrency: 1, lockDurationMs: 120_000 }),
     'admit-cards': () => {
-      startWorker<{ cardIds: string[] }>(CARD_QUEUE, ({ cardIds }) => generateCards(cardIds), { concurrency: 2, lockDurationMs: 120_000 });
+      startWorker<{ cardIds: string[] }>(CARD_QUEUE, ({ cardIds }) => generateCards(cardIds), { concurrency: 2 });
       setInterval(() => sweepStuckCards().catch((err) => logger.error({ err }, 'card sweep failed')), 60_000).unref();
     },
   },

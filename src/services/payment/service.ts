@@ -79,6 +79,11 @@ async function openOrder(applicantId: string, purpose: Purpose, refId: string | 
   return { paymentId: row.id, status: row.status, orderId: row.gatewayOrderId, checkoutUrl: checkoutUrl(row.gatewayOrderId!) };
 }
 
+// Idempotent; also re-created after a test reset wipes the queue.
+function ensureReconcileSchedule() {
+  return queue(RECONCILE_QUEUE).upsertJobScheduler('reconcile-every-15s', { every: 15_000 }, { name: 'reconcile', data: { input: {} } });
+}
+
 async function reconcileOnce(database: Db) {
   const due = await ordersToReconcile(database, 30);
   let changed = 0;
@@ -146,6 +151,9 @@ const definition: ServiceDefinition = {
   inbox,
   queues: [REFUND_QUEUE, RECONCILE_QUEUE],
   invariants,
+  onReset: async () => {
+    await ensureReconcileSchedule();
+  },
 
   handlers: {
     'applicant.registered': {
@@ -219,7 +227,7 @@ const definition: ServiceDefinition = {
         { concurrency: 8 },
       ),
     reconciler: () => {
-      void queue(RECONCILE_QUEUE).upsertJobScheduler('reconcile-every-15s', { every: 15_000 }, { name: 'reconcile', data: { input: {} } });
+      void ensureReconcileSchedule();
       startWorker(RECONCILE_QUEUE, () => reconcileOnce(db), { concurrency: 1 });
     },
   },
@@ -242,7 +250,7 @@ const definition: ServiceDefinition = {
         await db.insert(gatewayCallbacks).values({ gatewayOrderId: null, body: req.body ?? {}, signatureOk: ok, outcome: 'rejected' });
         throw new HttpError(401, 'Bad signature or body', 'invalid_callback');
       }
-      const outcome = await applyGatewayStatus(db, box, body.data.orderId, body.data.status, body.data.txnId, 'callback');
+      const outcome = await applyGatewayStatus(db, box, body.data.orderId, body.data.status, body.data.txnId, 'callback', body.data.merchantRef);
       await db.insert(gatewayCallbacks).values({ gatewayOrderId: body.data.orderId, body: req.body, signatureOk: true, outcome });
       if (outcome === 'needs_confirmation') {
         // A "failed" callback is only believed after a status query.

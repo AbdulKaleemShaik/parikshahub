@@ -26,9 +26,10 @@ export interface JobRequest {
 // Write events and jobs into the outbox inside the caller's transaction.
 export function makeOutbox(outbox: OutboxTable) {
   return {
-    async event<T extends EventType>(tx: DbOrTx, type: T, data: EventData<T>): Promise<string> {
+    // asVersion: emit an older shape, as an old, not-yet-upgraded producer would.
+    async event<T extends EventType>(tx: DbOrTx, type: T, data: EventData<T>, asVersion?: number): Promise<string> {
       const id = randomUUID();
-      const built = buildEventData(type, data);
+      const built = buildEventData(type, data, asVersion);
       await tx.insert(outbox).values({
         id,
         kind: 'event',

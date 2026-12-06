@@ -282,6 +282,17 @@ const definition: ServiceDefinition = {
       res.json(rows);
     });
 
+    // Test hook (scenario 17): re-announce a registration in an older event
+    // shape, exactly as a not-yet-upgraded instance of this service would.
+    r.post('/admin/replay-registered/:regNo', requireRole('admin'), async (req, res) => {
+      if (!config.allowTestEndpoints) throw forbidden('Test endpoints are disabled');
+      const { version } = z.object({ version: z.number().int().min(1) }).parse(req.body);
+      const [row] = await db.select().from(applicants).where(eq(applicants.regNo, String(req.params.regNo)));
+      if (!row) throw notFound();
+      const eventId = await db.transaction((tx) => box.event(tx, 'applicant.registered', registeredEvent(row), version));
+      res.json({ eventId, version });
+    });
+
     r.get('/admin/stats', requireRole('admin', 'controller', 'finance', 'helpdesk'), async (_req, res) => {
       const rows = await db.execute<{ fee_status: string; n: number }>(
         sql`select fee_status, count(*)::int as n from applicant.applicants group by fee_status`,
