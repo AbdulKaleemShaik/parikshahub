@@ -220,7 +220,7 @@ production never does (`ALLOW_TEST_ENDPOINTS=false`).
 
 **DR9. One image, many roles.**
 Every backend process is the same image. `SERVICE`/`ROLE` choose what it runs. `SERVICE=all ROLE=all` runs the whole platform
-in one process for small hosts; that is how the live demo runs.
+in one process for small machines; that is how the one-container demo image runs.
 
 **DR10. SeaweedFS as the S3 store.**
 Any S3-compatible store would do (the code uses the AWS SDK with a configurable endpoint). SeaweedFS runs as one small

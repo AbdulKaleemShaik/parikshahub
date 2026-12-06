@@ -4,8 +4,9 @@ ParikshaHub takes the Saptagiri State Recruitment Board exam from application to
 allocation, admit cards, answer sheet scanning, scoring, answer key objections, result publication and notifications.
 It is built so that last year's failures cannot happen again.
 
-- **Live demo:** _<public URL>_ (demo data loaded; logins below)
 - **Walkthrough video (3 min):** _<video link>_
+- **No public deployment.** Algohire's update said none is needed: everything, demo data included, runs locally
+  with one command (below).
 
 ## Run it
 
@@ -85,18 +86,18 @@ scripts/chaos.sh invariants                                        # every invar
 
 The simulators take the same switches over HTTP: `POST /sim/config`. See `src/simulators/server.ts` for every one.
 
-## The public demo
+## A lighter way to try it
 
-The live demo runs the whole platform in **one container**: Postgres, Redis, the S3 store and every service in one
-process, with demo data seeded on boot. Test endpoints (clock, reset, chaos) are off there.
+If a machine cannot spare the memory for the full stack, the whole platform also runs in **one container**: Postgres,
+Redis, the S3 store and every service in one process, with demo data seeded on boot. Test endpoints (clock, reset,
+chaos) are off there, so use the full stack for tests, scenarios and killing components.
 
 ```sh
 docker build -f deploy/allinone/Dockerfile -t parikshahub-demo .
 docker run -p 7860:7860 parikshahub-demo        # http://localhost:7860, ready in about 3 minutes
 ```
 
-It is meant for free single-container hosts. Production would use the compose topology
-(see [docs/operations.md](docs/operations.md)).
+Production would use the compose topology (see [docs/operations.md](docs/operations.md)).
 
 ## Documents
 

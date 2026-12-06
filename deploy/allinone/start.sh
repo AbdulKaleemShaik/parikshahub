@@ -27,9 +27,8 @@ export JWT_SECRET=${JWT_SECRET:-$(rand)}
 export GATEWAY_WEBHOOK_SECRET=${GATEWAY_WEBHOOK_SECRET:-$(rand)}
 export DEPARTMENT_SIGNING_SECRET=${DEPARTMENT_SIGNING_SECRET:-$(rand)}
 
-# Hugging Face sets SPACE_HOST; anywhere else set PUBLIC_URL.
-if [ -n "${SPACE_HOST:-}" ]; then DEFAULT_PUBLIC="https://$SPACE_HOST"; else DEFAULT_PUBLIC="http://localhost:$PORT"; fi
-export PUBLIC_URL=${PUBLIC_URL:-$DEFAULT_PUBLIC}
+# Links in messages and QR codes point here; set PUBLIC_URL if it runs elsewhere.
+export PUBLIC_URL=${PUBLIC_URL:-http://localhost:$PORT}
 export SERVICE=all ROLE=all PORT STATIC_DIR=web/dist EMBED_SIMULATORS=1
 export SIMULATOR_URL=http://localhost:$PORT/sim PLATFORM_URL=http://localhost:$PORT
 export ALLOW_TEST_ENDPOINTS=${ALLOW_TEST_ENDPOINTS:-false} ALLOW_FIXTURES=true

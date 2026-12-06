@@ -21,9 +21,10 @@ first, and roughly what it costs. Numbers marked *measured* come from this repos
 | Redis | primary + replica (AOF) | queues, clock offset, result cache |
 | Object store | S3 (or any S3-compatible) | sheet images, photos, admit cards, snapshots |
 
-**Live demo** (the public URL): one small host runs the whole platform in one process (`SERVICE=all ROLE=all`, with the
-built web app and the simulators mounted), plus managed Postgres and Redis. Test endpoints are off
-(`ALLOW_TEST_ENDPOINTS=false`); demo data is seeded through the public APIs (`ALLOW_FIXTURES=true`).
+**What runs today.** No public deployment was required for this assessment (Algohire's update), so the system is run
+locally: `docker compose up --build` is the production topology above on one host. For a machine with little memory,
+`deploy/allinone` packs everything into one container and one process (`SERVICE=all ROLE=all`), with test endpoints off
+(`ALLOW_TEST_ENDPOINTS=false`) and demo data seeded through the public APIs (`ALLOW_FIXTURES=true`).
 
 ## 2. Admit card release
 

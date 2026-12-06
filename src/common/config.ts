@@ -43,7 +43,7 @@ export const config = {
   departmentSigningSecret: str('DEPARTMENT_SIGNING_SECRET', 'dept-dev-secret'),
   // Test-only endpoints (reset, synthetic fixtures). Never on in a real deployment.
   allowTestEndpoints: bool('ALLOW_TEST_ENDPOINTS', true),
-  // Bulk synthetic applicants for demo data. Separate so a public demo can
+  // Bulk synthetic applicants for demo data. Separate so the one-container demo can
   // seed itself while reset, clock and fault injection stay off.
   allowFixtures: bool('ALLOW_FIXTURES', bool('ALLOW_TEST_ENDPOINTS', true)),
   outboxPollMs: num('OUTBOX_POLL_MS', 200),
