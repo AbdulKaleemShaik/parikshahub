@@ -4,7 +4,7 @@ import { currentTraceId } from './trace';
 
 export const logger = pino({
   level: config.logLevel,
-  base: { svc: process.env.SERVICE_NAME ?? 'unknown', role: process.env.ROLE ?? 'api' },
+  base: { svc: process.env.SERVICE ?? 'all', role: process.env.ROLE ?? 'api' },
   mixin() {
     const traceId = currentTraceId();
     return traceId ? { traceId } : {};

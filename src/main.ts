@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import path from 'node:path';
+import express, { Router } from 'express';
 import type { Server } from 'node:http';
 import { config, type ServiceName } from './common/config';
 import { clock } from './common/clock';
@@ -53,6 +54,15 @@ async function main() {
       app.use(`/api/${def.name}`, router);
       startConsumersAndRelay(def);
       def.background?.();
+    }
+    // Single-process hosting: simulators and the built web app from the same port.
+    if (process.env.EMBED_SIMULATORS === '1') {
+      app.use('/sim', (await import('./simulators/server')).createSimulatorApp());
+    }
+    if (process.env.STATIC_DIR) {
+      const dir = path.resolve(process.env.STATIC_DIR);
+      app.use(express.static(dir, { index: false, maxAge: '1h' }));
+      app.get(/^\/(?!api\/|sim\/).*/, (_req, res) => res.sendFile(path.join(dir, 'index.html')));
     }
     finishApp(app);
     server = app.listen(config.port, () => logger.info({ port: config.port, services: names }, 'api listening'));

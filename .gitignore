@@ -7,3 +7,4 @@ web/dist/
 coverage/
 .loadtest/
 .run/
+web/dist/

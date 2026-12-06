@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-05T12:29:18.824Z",
+  "target": "http://localhost:8080",
+  "connections": 100,
+  "seconds": 20,
+  "candidates": 1000,
+  "requests": 14400,
+  "perSecond": {
+    "average": 720,
+    "max": 816
+  },
+  "latencyMs": {
+    "p50": 129,
+    "p90": 181,
+    "p99": 266,
+    "max": 494
+  },
+  "status": {
+    "2xx": 12959,
+    "4xx": 1441,
+    "5xx": 0
+  },
+  "errors": 0,
+  "timeouts": 0
+}

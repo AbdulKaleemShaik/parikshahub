@@ -231,7 +231,14 @@ const definition: ServiceDefinition = {
       const [s] = await db.select().from(sheets).where(and(eq(sheets.applicantId, id), eq(sheets.status, 'read')));
       if (!s) throw notFound('Your answer sheet has not been processed yet');
       const prov = await latestKey(db, s.shift!, 'provisional');
-      res.json({ sheetId: s.id, shift: s.shift, answers: s.answers, provisionalKey: prov ? { version: prov.version, items: prov.items } : null });
+      const fin = await latestKey(db, s.shift!, 'final');
+      res.json({
+        sheetId: s.id,
+        shift: s.shift,
+        answers: s.answers,
+        provisionalKey: prov ? { version: prov.version, items: prov.items } : null,
+        objectionsOpen: !!prov && !fin,
+      });
     });
     r.get('/me/sheet-image', requireRole('candidate'), async (req, res) => {
       const [s] = await db.select().from(sheets).where(eq(sheets.applicantId, candidateId(req)));

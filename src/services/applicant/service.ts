@@ -264,7 +264,7 @@ const definition: ServiceDefinition = {
     });
 
     // Helpdesk / admin search. Returns no photo and no contact details.
-    r.get('/admin/applicants', requireRole('helpdesk', 'admin', 'controller'), async (req, res) => {
+    r.get('/admin/applicants', requireRole('helpdesk', 'admin', 'controller', 'finance'), async (req, res) => {
       const q = String(req.query.q ?? '').trim();
       if (q.length < 4) throw badRequest('Search needs at least 4 characters');
       const rows = await db
@@ -304,7 +304,7 @@ const definition: ServiceDefinition = {
     // They are fee-waived so they are eligible without going through the
     // payment simulator; payment flows are tested separately.
     r.post('/admin/bulk', requireRole('admin'), async (req, res) => {
-      if (!config.allowTestEndpoints) throw forbidden('Test endpoints are disabled');
+      if (!config.allowFixtures) throw forbidden('Fixtures are disabled');
       const { count, seed, groundFloorRatio, scribeRatio } = z
         .object({
           count: z.number().int().min(1).max(1_000_000),

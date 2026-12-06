@@ -448,7 +448,9 @@ function hubRouter() {
 
 // ---------------------------------------------------------------------------
 
-export async function start() {
+// Mountable app: on its own (SERVICE=simulators) or under /sim in the
+// single-process deployment (EMBED_SIMULATORS=1).
+export function createSimulatorApp() {
   const app = express();
   app.use(
     express.json({
@@ -488,6 +490,10 @@ export async function start() {
     logger.error({ err }, 'simulator error');
     res.status(err instanceof z.ZodError ? 400 : 500).json({ error: String((err as Error).message ?? err) });
   });
+  return app;
+}
+
+export async function start() {
   const port = Number(process.env.PORT ?? 4000);
-  app.listen(port, () => logger.info({ port }, 'simulators listening'));
+  createSimulatorApp().listen(port, () => logger.info({ port }, 'simulators listening'));
 }
