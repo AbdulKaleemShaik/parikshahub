@@ -14,6 +14,7 @@ import { startOutboxRelay } from './common/outbox';
 // One image, many processes:
 //   SERVICE=exam ROLE=api                 HTTP API + event consumer + outbox relay
 //   SERVICE=exam ROLE=worker:admit-cards  one kind of worker (scale with replicas)
+//   SERVICE=query ROLE=api API_ONLY=1     read replica: HTTP only, no consumers
 //   SERVICE=all  ROLE=all                 everything in one process (small hosts)
 //   SERVICE=simulators                    payment gateway, SMS, WhatsApp, hubs, departments
 
@@ -52,8 +53,12 @@ async function main() {
       def.routes(router);
       router.use('/ops', opsRouter(def));
       app.use(`/api/${def.name}`, router);
-      startConsumersAndRelay(def);
-      def.background?.();
+      // API_ONLY: a stateless read replica (e.g. query-read). Event handling
+      // and background loops stay with one instance so projections apply in order.
+      if (process.env.API_ONLY !== '1') {
+        startConsumersAndRelay(def);
+        def.background?.();
+      }
     }
     // Single-process hosting: simulators and the built web app from the same port.
     if (process.env.EMBED_SIMULATORS === '1') {
