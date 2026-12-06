@@ -266,7 +266,7 @@ export const scenarios: Scenario[] = [
       await recordAttendance(seats, new Set(), (await now()).toISOString());
       const plans = planSheets(ctx, seats, makeTruth(ctx.seed));
       const half = Math.floor(plans.length / 2);
-      const broken = await uploadSheets(plans, { breakAfter: 40 });
+      const broken = await uploadSheets(plans, { breakAfter: 3 });
       ctx.log('first attempt broke', broken.slice(0, 2));
       expect(broken.some((b: any) => b.brokenAt), 'the connection should have broken');
       const resumed = await uploadSheets(plans);
