@@ -85,6 +85,19 @@ scripts/chaos.sh invariants                                        # every invar
 
 The simulators take the same switches over HTTP: `POST /sim/config`. See `src/simulators/server.ts` for every one.
 
+## The public demo
+
+The live demo runs the whole platform in **one container**: Postgres, Redis, the S3 store and every service in one
+process, with demo data seeded on boot. Test endpoints (clock, reset, chaos) are off there.
+
+```sh
+docker build -f deploy/allinone/Dockerfile -t parikshahub-demo .
+docker run -p 7860:7860 parikshahub-demo        # http://localhost:7860, ready in about 3 minutes
+```
+
+It is meant for free single-container hosts. Production would use the compose topology
+(see [docs/operations.md](docs/operations.md)).
+
 ## Documents
 
 | Document | What is in it |
