@@ -329,14 +329,15 @@ paths:
     put:
       tags: [evaluation]
       x-roles: [hub]
-      summary: Upload one sheet image. Same content again is a no-op; a different image for the same sheet is a re-scan.
+      summary: 'Upload one sheet image. Same content again is a no-op (duplicate). A different image for a sheet already received is refused (409) with an alert, unless the first was corrupt, in which case it is a re-scan.'
       parameters:
         - { name: batchRef, in: path, required: true, schema: { type: string } }
         - { name: sheetId, in: path, required: true, schema: { type: string } }
         - { name: x-content-sha256, in: header, required: true, schema: { type: string }, description: hex sha256 of the body; a mismatch (truncated upload) is rejected }
       requestBody: { required: true, content: { image/svg+xml: {}, application/octet-stream: {} } }
       responses:
-        '200': { description: 'accepted | duplicate | rescan' }
+        '200': { description: 'accepted | duplicate | replaced' }
+        '409': { description: A different image for this sheet was already received }
         '400': { description: Checksum mismatch (upload broke); retry the sheet }
   /api/evaluation/review/claim:
     post:

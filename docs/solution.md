@@ -29,7 +29,7 @@ From the brief, the interviews and last year's failures (each failure becomes a 
 | R4 | A cancelled centre moves only its own candidates, into free seats, keeping shift and district where possible. Their cards are reissued, old cards stop verifying, and each moved candidate gets one SMS. | Controller |
 | R5 | An admit card is regenerated whenever its seat or photo changes, ahead of bulk work. Nobody is shown a stale card. | "Old photo on admit cards" |
 | R6 | Admit card status is always visible ("queued, 41% of the run done", "ready", "replaced"). | Helpdesk, scenario 6 |
-| R7 | Sheet uploads are resumable and idempotent per sheet. Duplicates are detected by content hash, and a re-scan replaces the old image without being counted twice. | Scanning agency |
+| R7 | Sheet uploads are resumable and idempotent per sheet. Duplicates are detected by content hash, a different image for a sheet already received is refused and raised as an alert (the first is kept); only a sheet whose first image was corrupt can be replaced by a re-scan. | Scanning agency |
 | R8 | Unreadable sheets go to a review queue, and a corrupt image raises an alert without blocking anything. | Scanning agency |
 | R9 | Keys and normalisation are versioned data. Every mark records the sheet, key version and normalisation version. A result uses final keys only, for all three shifts, or it is not published. | "Key applied to two shifts of three" |
 | R10 | Results appear at the announced minute for everyone, served from a read model that does not depend on scoring. | Chairman; "site down 3 hours" |
