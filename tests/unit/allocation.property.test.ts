@@ -20,7 +20,8 @@ const candidateArb = fc.record({
   groundFloor: fc.boolean(),
 });
 
-type Op = { kind: 'apply'; candidate: fc.RecordValue<typeof candidateArb> } | { kind: 'allocate' } | { kind: 'cancel'; pick: number };
+type CandidateInput = typeof candidateArb extends fc.Arbitrary<infer T> ? T : never;
+type Op = { kind: 'apply'; candidate: CandidateInput } | { kind: 'allocate' } | { kind: 'cancel'; pick: number };
 const opArb: fc.Arbitrary<Op> = fc.oneof(
   { weight: 5, arbitrary: candidateArb.map((candidate) => ({ kind: 'apply' as const, candidate })) },
   { weight: 2, arbitrary: fc.constant({ kind: 'allocate' as const }) },

@@ -4,13 +4,20 @@ import { api, as, forgetTokens, sim, sleep, waitFor } from './client';
 // Building blocks for scenarios: put the system into a known state through
 // its public API, repeatably from a seed.
 
-export const SCALES = {
+interface Scale {
+  applicants: number;
+  centresPerDistrict: number;
+  minSeats: number;
+  maxSeats: number;
+}
+
+export const SCALES: Record<'tiny' | 'small' | 'medium' | 'full', Scale> = {
   // applicants, centres per district, seats per centre (min-max)
   tiny: { applicants: 300, centresPerDistrict: 1, minSeats: 6, maxSeats: 10 },
   small: { applicants: 1500, centresPerDistrict: 2, minSeats: 10, maxSeats: 20 },
   medium: { applicants: 20_000, centresPerDistrict: 3, minSeats: 80, maxSeats: 160 },
   full: { applicants: 900_000, centresPerDistrict: 15, minSeats: 200, maxSeats: 1200 },
-} as const;
+};
 export type ScaleName = keyof typeof SCALES;
 
 export interface Ctx {
