@@ -4,7 +4,7 @@ ParikshaHub takes the Saptagiri State Recruitment Board exam from application to
 allocation, admit cards, answer sheet scanning, scoring, answer key objections, result publication and notifications.
 It is built so that last year's failures cannot happen again.
 
-- **Walkthrough video (3 min):** _<video link>_
+- **Walkthrough video (3 min):** https://www.loom.com/share/4f374e317742441ab0a630c85821f3a4
 - **No public deployment.** Algohire's update said none is needed: everything, demo data included, runs locally
   with one command (below).
 
