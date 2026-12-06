@@ -13,7 +13,7 @@ It is built so that last year's failures cannot happen again.
 You need Docker (with Compose v2). Nothing else.
 
 ```sh
-git clone <this repo> parikshahub && cd parikshahub
+git clone https://github.com/AbdulKaleemShaik/parikshahub.git && cd parikshahub
 docker compose up --build
 ```
 
